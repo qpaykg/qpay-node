@@ -1,0 +1,21 @@
+{
+  "name": "@qpaykg/qpay-node",
+  "version": "1.0.0",
+  "description": "Серверный клиент тестовых счетов QPay (Кыргызстан)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qpaykg/qpay-node.git"
+  },
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "scripts": { "test": "node --test" }
+}
