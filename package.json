@@ -1,6 +1,6 @@
 {
   "name": "@qpaykg/qpay-node",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Серверный клиент тестовых счетов QPay (Кыргызстан)",
   "repository": {
     "type": "git",

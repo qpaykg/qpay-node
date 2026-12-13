@@ -39,6 +39,8 @@ async function fixture(t) {
     server.closeAllConnections();
   });
   mock.baseUrl = `http://127.0.0.1:${server.address().port}`;
+  pending.checkoutUrl = `${mock.baseUrl}/c/fake_token-1`;
+  confirmed.checkoutUrl = pending.checkoutUrl;
   mock.client = new QPayClient({ baseUrl: mock.baseUrl, apiKey: key });
   return mock;
 }
@@ -220,11 +222,14 @@ test('чужой заказ, другие условия, ложное подт�
 
 test('ссылка на оплату должна в точности соответствовать контракту', async t => {
   const mock = await fixture(t);
-  for (const checkoutUrl of [null, '/c/test', 'http://builder.qpay.kg/c/test',
+  assert.equal((await mock.client.getCheckout(input.orderId)).checkoutUrl, `${mock.baseUrl}/c/fake_token-1`);
+  const otherPort = mock.baseUrl.replace(/:\d+$/, `:${Number(new URL(mock.baseUrl).port) === 1 ? 2 : 1}`);
+  for (const checkoutUrl of [null, '/c/test', 'https://builder.qpay.kg/c/test',
+    `${otherPort}/c/test`, mock.baseUrl.replace('http:', 'https:') + '/c/test',
     'https://user@builder.qpay.kg/c/test', 'https://builder.qpay.kg@evil.test/c/test',
-    'https://builder.qpay.kg.evil.test/c/test', 'https://builder.qpay.kg:8443/c/test',
+    'https://builder.qpay.kg.evil.test/c/test',
     ...['/c/', '/x/test', '/c/.', '/x/../c/test', '/c/a/b', '/c/a%2fb', '/c/a?x',
-      '/c/a#x', '/c/test\n', '/c/a\\b'].map(path => `https://builder.qpay.kg${path}`)]) {
+      '/c/a#x', '/c/test\n', '/c/a\\b'].map(path => `${mock.baseUrl}${path}`)]) {
     mock.handle = res => reply(res, { ...pending, checkoutUrl });
     await assert.rejects(mock.client.getCheckout(input.orderId), failure('protocol', 200));
   }

@@ -2,7 +2,7 @@ import { QPayError, invalidResponse } from './error.js';
 
 const ORDER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const AMOUNT = /^(0|[1-9][0-9]{0,11})(?:\.([0-9]{1,2}))?$/;
-const CHECKOUT_URL = /^https:\/\/builder\.qpay\.kg\/c\/[A-Za-z0-9_-]+$/;
+const CHECKOUT_PATH = /^\/c\/[A-Za-z0-9_-]+(?![\s\S])/;
 const UTC = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:Z|\+00:00)$/;
 const FIELDS = [
   'orderId', 'description', 'amount', 'currency', 'mode', 'status',
@@ -58,12 +58,13 @@ function before(a, b) {
   return a.fraction.padEnd(width, '0') < b.fraction.padEnd(width, '0');
 }
 
-function validCheckout(data, orderId, terms) {
+function validCheckout(data, orderId, terms, origin) {
   if (!exactFields(data, FIELDS) || data.orderId !== orderId ||
       data.currency !== 'KGS' || data.mode !== 'test' || data.delivery !== null ||
       !validDescription(data.description) || typeof data.amount !== 'string' ||
       normalizeAmount(data.amount) !== data.amount ||
-      typeof data.checkoutUrl !== 'string' || !CHECKOUT_URL.test(data.checkoutUrl)) return false;
+      typeof data.checkoutUrl !== 'string' || !data.checkoutUrl.startsWith(origin) ||
+      !CHECKOUT_PATH.test(data.checkoutUrl.slice(origin.length))) return false;
 
   if (terms && (data.amount !== terms.amount || data.description !== terms.description)) return false;
   const expires = utcTime(data.expiresAt);
@@ -76,7 +77,7 @@ function validCheckout(data, orderId, terms) {
   return confirmed !== null && before(confirmed, expires);
 }
 
-export function parseResponse(bytes, status, orderId, terms) {
+export function parseResponse(bytes, status, orderId, terms, origin) {
   let text, data;
   try {
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -94,7 +95,7 @@ export function parseResponse(bytes, status, orderId, terms) {
     }
     throw new QPayError('http', `QPay HTTP ${status}`, status);
   }
-  if (!validCheckout(data, orderId, terms) || fieldCount !== FIELDS.length + (data.receipt ? 2 : 0)) {
+  if (!validCheckout(data, orderId, terms, origin) || fieldCount !== FIELDS.length + (data.receipt ? 2 : 0)) {
     throw invalidResponse(status);
   }
   return data;

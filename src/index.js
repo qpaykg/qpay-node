@@ -86,7 +86,7 @@ export class QPayClient {
       status = response.status;
       const bytes = await readBody(response);
       signal.throwIfAborted();
-      return parseResponse(bytes, status, orderId, terms);
+      return parseResponse(bytes, status, orderId, terms, this.#origin);
     } catch (error) {
       if (signal.aborted) throw new QPayError('timeout', 'QPay timeout', status);
       if (error instanceof QPayError) throw error;
