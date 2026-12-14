@@ -1,6 +1,6 @@
 import { writeFile, unlink } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
-import { QPayClient, QPayError } from '@qpaykg/qpay-node';
+import { QPayClient, QPayError } from '@q-pay/sdk';
 
 // В приложении загрузите эти значения из БД, не генерируйте их при повторе.
 const order = { orderId: 'demo-node-001', amount: '125.50', description: 'Учебный заказ' };

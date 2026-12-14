@@ -1,4 +1,4 @@
-# @qpaykg/qpay-node
+# @q-pay/sdk
 
 Серверный клиент тестовых счетов QPay в Кыргызстане. Node.js 22+, ESM, декларации TypeScript в комплекте. Сборка и зависимости времени выполнения не нужны.
 
@@ -6,12 +6,12 @@
 
 ## Быстрый старт из пустой папки
 
-Понадобятся Git, Node.js 22 с npm, Bash и браузер на этой же машине. Установите версию по тегу GitHub, не из реестра npm:
+Понадобятся Node.js 22 с npm, Bash и браузер на этой же машине:
 
 ```bash
 mkdir qpay-node-demo && cd qpay-node-demo
 npm init -y
-npm install 'git+https://github.com/qpaykg/qpay-node.git#v1.0.1'
+npm install @q-pay/sdk
 ```
 
 Владелец выпускает и отзывает ключ в кабинете интеграций QPay. Введите его без эха в том же терминале (без трассировки команд). Для обычного запуска оставьте адрес по умолчанию:
@@ -27,7 +27,7 @@ export QPAY_API_KEY
 ```js
 import { writeFile, unlink } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
-import { QPayClient, QPayError } from '@qpaykg/qpay-node';
+import { QPayClient, QPayError } from '@q-pay/sdk';
 
 // В приложении загрузите эти значения из БД, не генерируйте их при повторе.
 const order = { orderId: 'demo-node-001', amount: '125.50', description: 'Учебный заказ' };
@@ -93,10 +93,25 @@ node demo.mjs
 
 Файл создаётся без перезаписи, с правами `0600` на Unix. При аварийной остановке удалите оставшийся файл перед повторным запуском. После работы выполните `unset QPAY_API_KEY`. Не отправляйте ключ в браузер, не записывайте ключ, заголовки, ссылку гостя, ответы целиком или квитанции в логи. В приложении отдавайте `checkoutUrl` только гостю соответствующего заказа.
 
+## Песочница и QR
+
+Для проекта из тестового кабинета QPay укажите его адрес API явно. Ключи разных стендов не взаимозаменяемы. Клиент не переносит ключи между адресами и не следует перенаправлениям.
+
+```js
+import { QPayClient } from '@q-pay/sdk';
+
+const client = new QPayClient({ baseUrl: 'https://sandbox-api.qpay.kg' });
+const order = await client.createCheckout({ orderId: 'shop-42', amount: '15', description: 'Урок' });
+// order.checkoutUrl → https://sandbox-pay.qpay.kg/c/<токен>
+// order.qrUrl → SVG для экрана продавца, пока status === 'pending'
+```
+
+Показывайте SVG только покупателю, не передавайте ключ в браузер. QR открывает тестовый счёт по обычной камере телефона, это не банковский ELQR. Само открытие ничего не подтверждает. У подтверждённого или истёкшего счёта `qrUrl: null`. На старом стенде и в локальном режиме поле отсутствует.
+
 ## Встраивание в сервер
 
 ```js
-import { QPayClient } from '@qpaykg/qpay-node';
+import { QPayClient } from '@q-pay/sdk';
 
 const client = new QPayClient({ timeoutMs: 10_000 });
 const first = await client.createCheckout({ orderId: 'shop-42', amount: '15', description: 'Урок' });
@@ -105,7 +120,7 @@ const current = await client.getCheckout(first.orderId);
 ```
 
 - `new QPayClient({ apiKey, baseUrl, timeoutMs })`: все параметры необязательны. По умолчанию ключ берётся из `QPAY_API_KEY` (обязателен), адрес — из `QPAY_BASE_URL` либо `https://builder.qpay.kg`. Явные параметры имеют приоритет. Таймаут — положительное целое число миллисекунд, по умолчанию 10 000, включая чтение тела.
-- Безопасный адрес API — `https://builder.qpay.kg` без пути, данных пользователя, запроса и фрагмента. Можно поставить завершающий `/`. Для локального сервера с **фиктивным ключом** можно явно задать, например, `QPAY_BASE_URL=http://127.0.0.1:8080` (разрешены HTTP/HTTPS на `127.x.x.x`, `[::1]` и `localhost`). Не берите адрес из пользовательского запроса.
+- Разрешены `https://sandbox-api.qpay.kg` и прежний `https://builder.qpay.kg` без пути, данных пользователя, запроса и фрагмента. Можно поставить завершающий `/`. Для локального сервера с **фиктивным ключом** можно явно задать, например, `QPAY_BASE_URL=http://127.0.0.1:8080` (разрешены HTTP/HTTPS на `127.x.x.x`, `[::1]` и `localhost`). Не берите адрес из пользовательского запроса.
 - `createCheckout({ orderId, amount, description })` выполняет `PUT /v1/orders/{orderId}/checkout` с JSON из двух полей: `amount`, `description`. `getCheckout(orderId)` выполняет GET по тому же пути без тела. Оба запроса используют `Authorization: Bearer …`, без cookie и переходов по редиректам.
 - `orderId` — строго `^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$`. Сумма — **строка**, больше нуля, до 12 цифр в целой части без ведущих нулей, кроме самого `0`. После необязательной точки — одна или две цифры. `"15"` станет `"15.00"`, `"0.1"` — `"0.10"`. Не передавайте `number`. Описание — непустая строка, не только пробелы, до 500 символов Unicode. Пробелы по краям сохраняются.
 
@@ -117,7 +132,7 @@ const current = await client.getCheckout(first.orderId);
 | `confirmed` | `{ id, confirmedAt }` | Сверить и учесть единственную квитанцию. Время — ISO 8601 UTC. |
 | `expired` | `null` | Этот счёт больше не подтверждается. |
 
-Клиент принимает только HTTP 200 с JSON по контракту (до 64 КиБ), проверяет заказ, поля, даты, статус и квитанцию, а на PUT также сумму и описание. Ссылка должна начинаться с нормализованного адреса настроенного API, затем `/c/<токен>`: один сегмент из латинских букв, цифр, `_` и `-`, без дополнительных параметров. При локальном API это локальный адрес и порт; ссылка на production не принимается. Типы `Checkout`, `Receipt`, `CreateCheckoutInput`, `QPayOptions` и `QPayErrorKind` доступны через `import type`.
+Клиент принимает только HTTP 200 с JSON по контракту (до 64 КиБ), проверяет заказ, поля, даты, статус и квитанцию, а на PUT также сумму и описание. Для `sandbox-api.qpay.kg` адрес гостя — только `https://sandbox-pay.qpay.kg`. Для прежнего и локального API ссылка начинается с нормализованного адреса этого API. Далее всегда `/c/<токен>`: один сегмент из латинских букв, цифр, `_` и `-`, без дополнительных параметров. При локальном API это локальный адрес и порт; ссылка на production не принимается. Типы `Checkout`, `Receipt`, `CreateCheckoutInput`, `QPayOptions` и `QPayErrorKind` доступны через `import type`.
 
 ## Повтор после обрыва и сверка
 

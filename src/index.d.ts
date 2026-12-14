@@ -26,6 +26,8 @@ interface CheckoutFields {
   currency: 'KGS';
   mode: 'test';
   checkoutUrl: string;
+  /** Sandbox SVG for a phone camera. Null after payment/expiry; absent on legacy or local endpoints. */
+  qrUrl?: string | null;
   expiresAt: string;
   delivery: null;
 }

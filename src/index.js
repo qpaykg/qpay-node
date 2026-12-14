@@ -4,6 +4,8 @@ import { QPayError, invalidResponse } from './error.js';
 export { QPayError };
 
 const ORIGIN = 'https://builder.qpay.kg';
+const SANDBOX_API = 'https://sandbox-api.qpay.kg';
+const SANDBOX_PAY = 'https://sandbox-pay.qpay.kg';
 const LOCAL = /^https?:\/\/(?:localhost|127(?:\.(?:0|[1-9]\d{0,2})){3}|\[::1\])(?::[1-9]\d{0,4})?\/?$/;
 const JSON_TYPE = /^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i;
 const MAX_BYTES = 64 * 1024;
@@ -13,6 +15,7 @@ function origin(value) {
   // segments, control characters, or normalize non-decimal IPv4 addresses.
   if (typeof value === 'string') {
     if (/^https:\/\/builder\.qpay\.kg(?::443)?\/?$/.test(value)) return ORIGIN;
+    if (/^https:\/\/sandbox-api\.qpay\.kg(?::443)?\/?$/.test(value)) return SANDBOX_API;
     if (LOCAL.test(value) && URL.canParse(value)) return new URL(value).origin;
   }
   throw new QPayError('validation', 'Invalid baseUrl');
@@ -86,7 +89,12 @@ export class QPayClient {
       status = response.status;
       const bytes = await readBody(response);
       signal.throwIfAborted();
-      return parseResponse(bytes, status, orderId, terms, this.#origin);
+      const sandbox = this.#origin === SANDBOX_API;
+      const guestOrigin = sandbox ? SANDBOX_PAY : this.#origin;
+      const order = parseResponse(bytes, status, orderId, terms, guestOrigin);
+      // The previous server and third-party local fixtures need not provide QR images.
+      if (sandbox) order.qrUrl = order.status === 'pending' ? `${order.checkoutUrl}/qr.svg` : null;
+      return order;
     } catch (error) {
       if (signal.aborted) throw new QPayError('timeout', 'QPay timeout', status);
       if (error instanceof QPayError) throw error;

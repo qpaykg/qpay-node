@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { inspect } from 'node:util';
-import { QPayClient, QPayError } from '@qpaykg/qpay-node';
+import { QPayClient, QPayError } from '@q-pay/sdk';
 
 const key = 'local-fixture-only';
 const input = { orderId: 'A.9_x-0', amount: '125.5', description: '  Сабак: "Тест" 🌐  ' };
@@ -247,4 +247,42 @@ test('таймаут до заголовков и посреди тела', { ti
     res.on('close', () => clearInterval(timer));
   };
   await assert.rejects(client.getCheckout(input.orderId), failure('timeout', 200));
+});
+
+test('новая песочница: ключ только на API, QR только на проверенном гостевом домене', async t => {
+  const api = 'https://sandbox-api.qpay.kg';
+  const pay = 'https://sandbox-pay.qpay.kg';
+  const checkoutUrl = `${pay}/c/QR_1-test`;
+  const client = new QPayClient({ apiKey: key, baseUrl: api + ':443/' });
+  let response = { ...pending, checkoutUrl };
+  const transport = t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(url, `${api}/v1/orders/${input.orderId}/checkout`);
+    assert.equal(opts.headers.Authorization, `Bearer ${key}`);
+    assert.equal(opts.redirect, 'manual');
+    return Response.json(response);
+  });
+  const order = await client.createCheckout(input);
+  assert.equal(order.qrUrl, checkoutUrl + '/qr.svg');
+  assert.equal(transport.mock.callCount(), 1);
+  response = { ...confirmed, checkoutUrl };
+  assert.equal((await client.getCheckout(input.orderId)).qrUrl, null);
+  response = { ...pending, status: 'expired', checkoutUrl };
+  assert.equal((await client.getCheckout(input.orderId)).qrUrl, null);
+  for (const origin of [api, 'https://builder.qpay.kg', `${pay}.example`, 'http://sandbox-pay.qpay.kg']) {
+    response = { ...pending, checkoutUrl: `${origin}/c/a` };
+    await assert.rejects(client.getCheckout(input.orderId), failure('protocol', 200));
+  }
+  for (const baseUrl of [pay, api + '.example', 'http://sandbox-api.qpay.kg', 'https://api.qpay.kg']) {
+    assert.throws(() => new QPayClient({ apiKey: key, baseUrl }), failure('validation'));
+  }
+});
+
+test('старый сервер не принимает гостевые ссылки нового стенда', async t => {
+  const baseUrl = 'https://builder.qpay.kg';
+  const client = new QPayClient({ baseUrl, apiKey: key });
+  let checkoutUrl = `${baseUrl}/c/legacy`;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ ...pending, checkoutUrl }));
+  assert.equal((await client.getCheckout(input.orderId)).checkoutUrl, checkoutUrl);
+  checkoutUrl = 'https://sandbox-pay.qpay.kg/c/legacy';
+  await assert.rejects(client.getCheckout(input.orderId), failure('protocol', 200));
 });
