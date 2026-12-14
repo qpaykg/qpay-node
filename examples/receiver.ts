@@ -11,6 +11,7 @@ export async function receive(
     // Atomically deduplicate by event.id, bind receiptId to the order and mark it confirmed once.
     recordOnce(event: PaymentConfirmed): Promise<void>;
   },
+  client = new QPay(),
 ) {
   function header(key: string) {
     const value = headers[key];
@@ -25,7 +26,7 @@ export async function receive(
     idempotencyKey: header('idempotency-key'),
   });
   const saved = await shop.find(event.orderId);
-  const checkout = await new QPay().checkouts.reconcile(saved);
+  const checkout = await client.checkouts.reconcile(saved);
   if (
     event.orderId !== checkout.orderId ||
     event.amount !== checkout.amount ||

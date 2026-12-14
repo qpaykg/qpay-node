@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && tsc -p tsconfig.examples.json",
-    "test": "npm run build && node --test test/*.test.js && tsc --noEmit --strict --target es2023 --module nodenext --types node test/types.ts",
+    "test": "npm run build && node --test test/*.test.js dist/examples/scenarios.js && tsc --noEmit --strict --target es2023 --module nodenext --types node test/types.ts",
     "prepack": "npm run build"
   },
   "devDependencies": {
