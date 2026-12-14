@@ -25,7 +25,7 @@ node --env-file=.env node_modules/@q-pay/sdk/dist/examples/quickstart.js ORD-104
 ## Проверка без ключей и без сети
 
 ```sh
-node --test node_modules/@q-pay/sdk/dist/examples/scenarios.js
+node node_modules/@q-pay/sdk/dist/examples/scenarios.js
 ```
 
 Шесть [автономных сценариев](examples/scenarios.ts) подменяют только `fetch`: отказ в попытке, задержка, потеря ответа PUT, истечение срока, другая сумма и дублирующееся подписанное событие. Они не создают заказов. Отказ в попытке не закрывает счёт: статус `pending`, квитанции нет.
