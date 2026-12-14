@@ -4,3 +4,4 @@ node_modules/
 .env.*
 coverage/
 qpay-guest.html
+dist/

@@ -9,6 +9,7 @@
 ```sh
 npm whoami
 npm org ls q-pay
+npm ci --ignore-scripts
 npm test
 npm pack --dry-run
 ```

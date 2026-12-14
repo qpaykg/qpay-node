@@ -1,6 +1,6 @@
 import { writeFile, unlink } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
-import { QPayClient, QPayError } from '@q-pay/sdk';
+import { QPay, QPayError } from '@q-pay/sdk';
 
 // В приложении загрузите эти значения из БД, не генерируйте их при повторе.
 const order = { orderId: 'demo-node-001', amount: '125.50', description: 'Учебный заказ' };
@@ -9,9 +9,13 @@ async function create(client) {
   try {
     return await client.createCheckout(order);
   } catch (e) {
-    if (!(e instanceof QPayError) || !['network', 'timeout'].includes(e.kind) ||
-        (e.status !== null && e.status !== 200)) throw e;
-    return client.createCheckout(order); // Один повтор с теми же условиями.
+    if (
+      !(e instanceof QPayError) ||
+      !['network', 'timeout'].includes(e.kind) ||
+      (e.status !== null && e.status !== 200)
+    )
+      throw e;
+    return client.checkouts.reconcile(order); // GET после потери ответа.
   }
 }
 
@@ -29,18 +33,22 @@ async function waitForGuest(url) {
 }
 
 async function main() {
-  const client = new QPayClient();
+  const client = new QPay();
   const first = await create(client);
   if (first.status === 'pending') await waitForGuest(first.checkoutUrl);
 
-  const current = await client.getCheckout(order.orderId);
+  const current = await client.checkouts.reconcile(order);
   const previous = first.receipt;
-  if (current.orderId !== order.orderId || current.amount !== order.amount ||
-      current.description !== order.description || current.checkoutUrl !== first.checkoutUrl ||
-      current.expiresAt !== first.expiresAt ||
-      (first.status === 'expired' && current.status !== 'expired') ||
-      (previous && (previous.id !== current.receipt?.id ||
-                    previous.confirmedAt !== current.receipt?.confirmedAt))) {
+  if (
+    current.orderId !== order.orderId ||
+    current.amount !== order.amount ||
+    current.description !== order.description ||
+    current.checkoutUrl !== first.checkoutUrl ||
+    current.expiresAt !== first.expiresAt ||
+    (first.status === 'expired' && current.status !== 'expired') ||
+    (previous &&
+      (previous.id !== current.receipt?.id || previous.confirmedAt !== current.receipt?.confirmedAt))
+  ) {
     throw new Error('Сверка не пройдена');
   }
   if (current.status === 'confirmed' && current.receipt) {
@@ -51,7 +59,7 @@ async function main() {
   }
 }
 
-main().catch(e => {
+main().catch((e) => {
   if (e instanceof QPayError) console.error('QPay:', e.kind, e.status ?? '—');
   else console.error('Проверьте файл примера и совпадение данных счёта.');
   process.exitCode = 1;

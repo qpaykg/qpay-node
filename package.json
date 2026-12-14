@@ -1,22 +1,39 @@
 {
   "name": "@q-pay/sdk",
   "version": "1.1.0",
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "description": "Серверный клиент тестовых счетов QPay (Кыргызстан)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/qpaykg/qpay-node.git"
   },
   "type": "module",
-  "engines": { "node": ">=22" },
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/index.d.ts",
-      "import": "./src/index.js"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     }
   },
-  "files": ["src", "examples/demo.mjs"],
-  "scripts": { "test": "node --test" }
+  "files": [
+    "dist",
+    "examples",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && tsc -p tsconfig.examples.json",
+    "test": "npm run build && node --test test/*.test.js && tsc --noEmit --strict --target es2023 --module nodenext --types node test/types.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
 }
